@@ -324,7 +324,7 @@ as razões valem registro porque cada uma é uma armadilha diferente.
 | `bioinfo-pipelines` | YuliaNuzhnenko/bioinformatics-agent-skills | 12 | 0 | MIT |
 | `biomedical-ai` | zamushwani/biomedical-ai-skills | 16 | 0 | MIT |
 | `arms-biostat` | koaeraser/ARMS-Biostat | 10 | 0 | **CC BY-NC 4.0** |
-| `bioinfo-213` | Pavel-Kravchenko/Bioinformatics | 213 | 0 | **não declarada** |
+| `bioinfo-213` | Pavel-Kravchenko/Bioinformatics | 213 | 0 | **não declarada** — removido em 2026-12-08 |
 | `bayesian-modeling` | choxos/BiostatAgent | 9 | 6 | MIT |
 | `itc-modeling` | choxos/BiostatAgent | 6 | 7 | MIT |
 | `r-tidy-modeling` | choxos/BiostatAgent | 23 | 10 | MIT |
@@ -334,6 +334,12 @@ Duas licenças pedem atenção. O **ARMS-Biostat é CC BY-NC 4.0** — uso acad�
 está dentro, uso comercial não. O **repositório do Pavel não declara licença
 nenhuma**, então o padrão legal é "todos os direitos reservados": serve como
 referência de leitura, não para redistribuir.
+
+> **O `bioinfo-213` saiu em 2026-12-08.** O repositório
+> `Pavel-Kravchenko/Bioinformatics` deixou de existir no GitHub (`Repository not
+> found` no clone, e a busca de repositórios do autor não acha substituto). A
+> entrada do marketplace, o `enabledPlugins` e o `extrair_pavel.sh` foram
+> removidos; as notas abaixo sobre ele ficam como registro das armadilhas.
 
 ### Por que não `claude plugin marketplace add <repo>`
 
@@ -382,17 +388,10 @@ skill nenhuma.
 ### Custo em contexto
 
 O `details` projeta o custo sempre-ligado de cada plugin. Somados, os nove
-custam **~38,5 k tokens em toda sessão**, e **27 k são do `bioinfo-213`** — as
-213 descrições de skill, das quais 29 são de algoritmo (`algo-avl-trees`,
-`algo-dijkstra`) e 31 de Python, sem relação com os dois projetos. Para cortar
-esse pedaço sem perder as de bioinformática:
-
-```bash
-cd .claude/marketplace/plugins/bioinfo-213
-rm -rf Skills/algo-* Skills/python-*
-cd ../../../.. && claude plugin uninstall bioinfo-213@bio-stack --scope project \
-  && claude plugin install bioinfo-213@bio-stack --scope project
-```
+custavam **~38,5 k tokens em toda sessão**, e **27 k eram do `bioinfo-213`** —
+as 213 descrições de skill, das quais 29 eram de algoritmo (`algo-avl-trees`,
+`algo-dijkstra`) e 31 de Python, sem relação com os dois projetos. Sem ele,
+os oito restantes custam ~11,5 k.
 
 ### Reconstrução
 

@@ -13,8 +13,6 @@
 # Por que o marketplace local e nao `claude plugin marketplace add <repo>`:
 #   - quatro dos cinco nao tem .claude-plugin/marketplace.json, e o add
 #     responde "Marketplace file not found";
-#   - o do Pavel tem um arquivo com esse nome, mas declara {name, description,
-#     version, skills} — sem 'owner' nem 'plugins', nao valida como marketplace;
 #   - o do choxos valida, mas declara componentes no marketplace.json E em cada
 #     plugin.json com strict:false, e o Claude Code recusa carregar isso:
 #     "conflicting manifests: both plugin.json and marketplace entry specify
@@ -51,14 +49,6 @@ done
 # vira um marketplace aninhado dentro deste, com os componentes em conflito que
 # o cabecalho descreve. Removido, os quatro plugin.json bastam.
 rm -f biostat-agent/.claude-plugin/marketplace.json
-
-# O do Pavel precisa de clone sem checkout: ver extrair_pavel.sh.
-if [ ! -d bioinfo-213/.git ]; then
-  git clone --quiet --depth 1 --no-checkout --filter=blob:limit=2m \
-    https://github.com/Pavel-Kravchenko/Bioinformatics bioinfo-213
-  echo "clonado     bioinfo-213 (sem checkout)"
-fi
-./extrair_pavel.sh
 
 echo
 for d in */; do
