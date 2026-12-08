@@ -154,7 +154,12 @@ singularity.
 | varredura longa que não deve ocupar este contexto | `mcp__claude-science__science_ask` |
 
 Perguntas rápidas de lookup (o que é o gene X, qual o UniProt de Y) resolva
-direto com `mcp__gget__*` ou `mcp__biocontext` — não delegue.
+direto com `mcp__gget__*` ou `mcp__biocontext` — não delegue. **Exceção:** o
+`bc_get_uniprot_id_by_protein_symbol` do biocontext devolve acesso errado sem
+aviso — TP53 → Q9Y2B4 (TP53TG5), BRCA1 → Q9NXR7 (BRE) — ou `null` para gene
+válido (ODAPH, ENAM), medido em 2026-12-08. Para acesso UniProt use
+`mcp__gget__gget_search`/`gget_info` ou a busca `gene_exact:<símbolo> AND
+organism_id:<taxid> AND reviewed:true` da API REST do UniProt.
 
 ## Ordem de preferência das ferramentas
 

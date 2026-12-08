@@ -24,7 +24,7 @@
       ],
       "env": {
         "NVIDIA_API_KEY": "${NVIDIA_API_KEY}",
-        "NVIDIA_EMBED_MODEL": "nvidia/nemotron-3-embed-1b",
+        "NVIDIA_EMBED_MODEL": "nvidia/nemotron-3.5-embed-1b",
         "NVIDIA_RERANK_MODEL": "nvidia/llama-3.2-nv-rerankqa-1b-v2",
         "BIO_STACK_INDEX": "C:/Users/user/bio-stack/runs/library",
         "BIO_STACK_PROVENANCE": "C:/Users/user/bio-stack/runs/provenance.jsonl"
@@ -88,7 +88,7 @@
       ],
       "env": {
         "CLAUDE_SCIENCE_TARGET": "wsl",
-        "CLAUDE_SCIENCE_WSL_DISTRO": "Ubuntu-26.04",
+        "CLAUDE_SCIENCE_WSL_DISTRO": "${BIO_STACK_WSL_DISTRO:-Ubuntu-26.04}",
         "CLAUDE_SCIENCE_TIMEOUT": "900",
         "BIO_STACK_PROVENANCE": "C:/Users/user/bio-stack/runs/provenance.jsonl",
         "PYTHONDONTWRITEBYTECODE": "1"
@@ -125,6 +125,10 @@
     "addgene-mcp": {
       "command": "uvx",
       "args": [
+        "--with",
+        "scrapy<2.14",
+        "--from",
+        "C:/Users/user/bio-stack/vendor/addgene-mcp",
         "addgene-mcp"
       ],
       "env": {

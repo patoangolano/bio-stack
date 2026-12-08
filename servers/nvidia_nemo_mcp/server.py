@@ -1,6 +1,6 @@
 # /// script
 # requires-python = ">=3.10"
-# dependencies = ["mcp>=1.2.0", "httpx>=0.27.0", "numpy>=1.26", "pypdf>=5.0"]
+# dependencies = ["mcp>=1.2.0", "httpx>=0.27.0", "numpy>=1.26", "pypdf>=6.0"]
 # ///
 """
 nvidia-nemo-mcp - busca semantica na sua propria biblioteca, com NeMo Retriever.
@@ -72,9 +72,13 @@ def _resolve_api_key() -> str:
 API_KEY = _resolve_api_key()
 BASE = os.environ.get("NVIDIA_NEMO_BASE", "https://integrate.api.nvidia.com/v1")
 
-# llama-3.2-nv-embedqa-1b-v2 cobre 26 idiomas. Importa aqui: artigos em ingles,
-# anotacoes suas em portugues, e busca crosslingual entre os dois.
-EMBED_MODEL = os.environ.get("NVIDIA_EMBED_MODEL", "nvidia/llama-3.2-nv-embedqa-1b-v2")
+# Modelo de embedding da NVIDIA sai do ar com HTTP 410 e sem aviso no catalogo:
+# llama-3.2-nv-embedqa-1b-v2 em 2026-05-18, nemotron-3-embed-1b em 2026-11-23.
+# Em 2026-12-08 o nemotron-3.5-embed-1b respondeu 200, dim 2048. Trocar de
+# modelo invalida o indice: library_search recusa e pede force=true.
+EMBED_MODEL = os.environ.get("NVIDIA_EMBED_MODEL", "nvidia/nemotron-3.5-embed-1b")
+# Sem reranker vivo para esta chave desde 2026-09-12 (docs/NVIDIA.md): a busca
+# cai para a ordem por cosseno e avisa.
 RERANK_MODEL = os.environ.get("NVIDIA_RERANK_MODEL", "nvidia/llama-3.2-nv-rerankqa-1b-v2")
 
 INDEX_DIR = Path(os.environ.get("BIO_STACK_INDEX", "./runs/library")).resolve()
@@ -164,6 +168,44 @@ async def _embed(client: httpx.AsyncClient, texts: list[str], input_type: str) -
     return arr / np.maximum(norms, 1e-12)
 
 
+async def _embed_acervo(
+    client: httpx.AsyncClient, texts: list[str]
+) -> tuple[np.ndarray, list[int], list[int]]:
+    """Embeda trechos do acervo: (vetores, indices aceitos, indices recusados).
+
+    A API recusa o lote inteiro com HTTP 422 "input rejected by content safety
+    screening" quando um unico trecho dispara o filtro de conteudo da NVIDIA
+    (medido em 2026-12-08 com os PDFs de data/biblio/pdf). Sem isto, um falso
+    positivo num artigo derruba a indexacao inteira. A bissecao isola o trecho
+    recusado com O(log n) chamadas a mais, e o resto do lote entra.
+    """
+    aceitos: list[int] = []
+    recusados: list[int] = []
+    partes: list[np.ndarray] = []
+
+    async def tenta(ids: list[int]) -> None:
+        try:
+            vec = await _embed(client, [texts[i] for i in ids], "passage")
+        except NemoError as exc:
+            if "content safety" not in str(exc):
+                raise
+            if len(ids) == 1:
+                recusados.append(ids[0])
+                return
+            meio = len(ids) // 2
+            await tenta(ids[:meio])
+            await tenta(ids[meio:])
+            return
+        aceitos.extend(ids)
+        partes.append(vec)
+
+    for i in range(0, len(texts), EMBED_BATCH):
+        await tenta(list(range(i, min(i + EMBED_BATCH, len(texts)))))
+    if not partes:
+        raise NemoError("o filtro de conteudo da NVIDIA recusou todos os trechos.")
+    return np.vstack(partes), aceitos, recusados
+
+
 # ---------------------------------------------------------------------------
 # Extracao e fatiamento
 # ---------------------------------------------------------------------------
@@ -173,11 +215,22 @@ def _read_document(path: Path) -> str:
     if path.suffix.lower() == ".pdf":
         try:
             from pypdf import PdfReader
+            from pypdf.errors import LimitReachedError
         except ImportError as exc:  # pragma: no cover
             raise NemoError("pypdf nao instalado - nao consigo ler PDF.") from exc
         try:
             reader = PdfReader(str(path))
-            return "\n\n".join((p.extract_text() or "") for p in reader.pages)
+            paginas: list[str] = []
+            for pagina in reader.pages:
+                try:
+                    paginas.append(pagina.extract_text() or "")
+                except LimitReachedError:
+                    # O pypdf 6+ limita o trabalho de parsing por stream (defesa
+                    # contra PDF malicioso). Uma pagina de figura densa estoura o
+                    # limite e derrubava o artigo inteiro (Chen_2026, medido em
+                    # 2026-12-08); assim perde-se so a pagina.
+                    continue
+            return "\n\n".join(paginas)
         except Exception as exc:
             raise NemoError(f"falha ao ler {path.name}: {exc}") from exc
     return path.read_text(encoding="utf-8", errors="replace")
@@ -433,7 +486,9 @@ async def library_index(
         )
 
     async with httpx.AsyncClient() as client:
-        vectors = await _embed(client, [c["text"] for c in new_chunks], "passage")
+        vectors, aceitos, recusados = await _embed_acervo(client, [c["text"] for c in new_chunks])
+    rejected = [f"{new_chunks[i]['source']} (trecho {new_chunks[i]['chunk']})" for i in recusados]
+    new_chunks = [new_chunks[i] for i in aceitos]
 
     all_chunks = kept_chunks + new_chunks
     all_vectors = (
@@ -453,6 +508,7 @@ async def library_index(
         "embed_model": EMBED_MODEL,
         "approx_tokens_billed": total_chars // 4,
         "failed": failed,
+        "rejected_by_safety_filter": rejected,
         "next_step": f"use library_search(query, index='{name}') para buscar.",
     }
     _log("library_index", {"folder": str(root), "name": name, "files": indexed}, result)

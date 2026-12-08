@@ -35,7 +35,7 @@ chamada mínima:
 curl -s -o /dev/null -w "embeddings: %{http_code}\n" -X POST \
   https://integrate.api.nvidia.com/v1/embeddings \
   -H "Authorization: Bearer $NVIDIA_API_KEY" -H "Content-Type: application/json" \
-  -d '{"input":["teste"],"model":"nvidia/llama-3.2-nv-embedqa-1b-v2","input_type":"query"}'
+  -d '{"input":["teste"],"model":"nvidia/nemotron-3.5-embed-1b","input_type":"query"}'
 
 curl -s -o /dev/null -w "reranking:  %{http_code}\n" -X POST \
   https://integrate.api.nvidia.com/v1/retrieval/nvidia/reranking \
@@ -43,7 +43,10 @@ curl -s -o /dev/null -w "reranking:  %{http_code}\n" -X POST \
   -d '{"model":"nvidia/llama-3.2-nv-rerankqa-1b-v2","query":{"text":"a"},"passages":[{"text":"b"}]}'
 ```
 
-200 = disponível. Estas duas chamadas custam frações de centavo.
+200 = disponível. Estas duas chamadas custam frações de centavo. O reranking
+responde 404/410 em todas as rotas desde 2026-09-12 (`docs/NVIDIA.md`): é o
+serviço, não a chave. Embedding com 410 é modelo aposentado — o vivo sai do
+`GET /v1/models` (seção 4) e entra em `NVIDIA_EMBED_MODEL`.
 
 ## 4. Catálogo de modelos
 

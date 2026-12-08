@@ -52,6 +52,10 @@ SLICER_URL = "http://localhost:2016"
 [mcp_servers.addgene-mcp]
 command = "uvx"
 args = [
+    "--with",
+    "scrapy<2.14",
+    "--from",
+    "C:/Users/user/bio-stack/vendor/addgene-mcp",
     "addgene-mcp",
 ]
 
@@ -99,7 +103,7 @@ args = [
 env_vars = ["NVIDIA_API_KEY"]
 
 [mcp_servers.nvidia-nemo.env]
-NVIDIA_EMBED_MODEL = "nvidia/llama-3.2-nv-embedqa-1b-v2"
+NVIDIA_EMBED_MODEL = "nvidia/nemotron-3.5-embed-1b"
 NVIDIA_RERANK_MODEL = "nvidia/llama-3.2-nv-rerankqa-1b-v2"
 BIO_STACK_INDEX = "C:/Users/user/bio-stack/runs/library"
 BIO_STACK_PROVENANCE = "C:/Users/user/bio-stack/runs/provenance.jsonl"

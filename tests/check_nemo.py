@@ -212,16 +212,42 @@ with tempfile.TemporaryDirectory() as td:
         check("teto de arquivos protege", "teto" in str(e))
 
     # --- troca de modelo invalida o indice ---
+    modelo_original = srv.EMBED_MODEL
     srv.EMBED_MODEL = "nvidia/outro-modelo"
     try:
         asyncio.run(search(query="x", index="teste"))
         check("modelo diferente e recusado", False, "nao levantou")
     except srv.NemoError as e:
         check("modelo diferente e recusado", "Reindexe" in str(e), str(e)[:90])
-    srv.EMBED_MODEL = "nvidia/llama-3.2-nv-embedqa-1b-v2"
+    srv.EMBED_MODEL = modelo_original
 
     # --- proveniencia ---
     check("grava proveniencia", srv.PROV_LOG.is_file())
+
+    # --- filtro de conteudo da NVIDIA recusa um trecho ---
+    async def embed_com_filtro(client, texts, input_type):
+        if any("PROIBIDO" in t for t in texts):
+            raise srv.NemoError(
+                'HTTP 422 em https://x/v1/embeddings: '
+                '{"error": {"message": "input rejected by content safety screening"}}'
+            )
+        return await fake_embed(client, texts, input_type)
+
+    srv._embed = embed_com_filtro
+    filtro = tmp / "filtro"
+    filtro.mkdir()
+    (filtro / "a.md").write_text("Texto comum sobre filogenia de aves. " * 120, encoding="utf-8")
+    (filtro / "b.md").write_text("Trecho PROIBIDO pelo filtro. " * 10, encoding="utf-8")
+    res_f = asyncio.run(idx_fn(folder=str(filtro), name="filtro"))
+    srv._embed = fake_embed
+    check("trecho recusado nao derruba a indexacao", res_f["chunks"] > 0, str(res_f))
+    check("trecho recusado e relatado",
+          res_f["rejected_by_safety_filter"] == ["b.md (trecho 0)"],
+          str(res_f.get("rejected_by_safety_filter")))
+    salvo = srv.Index.load("filtro")
+    check("indice salvo so com os aceitos",
+          salvo is not None and len(salvo.chunks) == len(salvo.vectors) == res_f["chunks"]
+          and all("PROIBIDO" not in c["text"] for c in salvo.chunks))
 
 
 # =============================================================================

@@ -52,3 +52,27 @@ fi
 echo "BoneJ_Headless em $aqui/BoneJ_Headless"
 echo "Requer Fiji com a update site BoneJ habilitada. Nesta maquina:"
 echo "  C:/Users/user/Apps/Fiji.app/ImageJ-win64.exe"
+
+# addgene-mcp (longevity-genie, MIT) e pacote no PyPI, mas parou em 2025-06-20
+# (v0.1.3) e a busca voltava vazia, sem erro, por dois motivos medidos em
+# 2026-12-08:
+#   - o Scrapy 2.14 tirou scrapy.spidermiddlewares.offsite, que o settings do
+#     pacote ainda carrega: o spider morre antes do primeiro request. O pino
+#     scrapy<2.14 entra pelo `uvx --with` do .mcp.json;
+#   - a Addgene trocou o titulo do resultado de h3.search-result-title para h2,
+#     e o seletor nao acha nenhum plasmideo.
+# O clone fica no ultimo commit e recebe a troca de seletor abaixo.
+ADDGENE_COMMIT=b402762fdf10de6c5a179700f4dd7912a31682f2
+ADDGENE_SPIDER="$aqui/addgene-mcp/src/addgene_mcp/scrapy_addgene/spiders/plasmids.py"
+if [ ! -d "$aqui/addgene-mcp/.git" ]; then
+  git init -q "$aqui/addgene-mcp"
+  git -C "$aqui/addgene-mcp" remote add origin https://github.com/longevity-genie/addgene-mcp.git
+fi
+git -C "$aqui/addgene-mcp" fetch -q --depth 1 origin "$ADDGENE_COMMIT"
+git -C "$aqui/addgene-mcp" reset -q --hard "$ADDGENE_COMMIT"
+sed -i "s/entry.css('h3.search-result-title span a')/entry.css('h2 span a, h3.search-result-title span a')/" "$ADDGENE_SPIDER"
+if ! grep -qF "entry.css('h2 span a, h3.search-result-title span a')" "$ADDGENE_SPIDER"; then
+  echo "FALHA: o seletor do addgene-mcp nao foi trocado em $ADDGENE_SPIDER" >&2
+  exit 1
+fi
+echo "addgene-mcp em $aqui/addgene-mcp (commit ${ADDGENE_COMMIT:0:7}, seletor h2 aplicado)"

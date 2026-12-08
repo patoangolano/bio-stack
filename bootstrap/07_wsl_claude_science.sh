@@ -19,20 +19,24 @@
 # ~/.local/bin, sem sudo e sem mexer no ~/.profile.
 #
 # Quem opera esta instancia e servers/claude_science_mcp (CLAUDE_SCIENCE_TARGET=wsl
-# no .mcp.json). Porta 8765 e nao 8000: o app do Windows usa a 8000, e o WSL2
-# espelha as portas de localhost da distro para o Windows.
+# no .mcp.json). Porta 8770: nem a 8000, que e do app do Windows, nem a 8765, que
+# o chimerax-mcp usa fixa para o REST do ChimeraX. O WSL2 espelha as portas de
+# localhost da distro para o Windows; com o daemon na 8765, o wslrelay segurava a
+# porta e o chimerax-mcp conversava com o Claude Science ("HTTP 401: invalid
+# bearer token", medido em 2026-12-08). O servidor MCP le a porta do
+# `claude-science status`, entao a troca nao mexe nele.
 #
 # Idempotente: so reinicia o daemon se ele estiver parado ou se o config mudou.
 set -euo pipefail
 
 INSTALADOR=https://claude.ai/install-claude-science.sh
-PORTA=8765
+PORTA=8770
 CFG="$HOME/.claude-science/config.toml"
 
 for dep in bwrap socat /usr/local/bin/uv; do
     command -v "$dep" >/dev/null || {
         echo "falta $dep; rode antes, como root:" >&2
-        echo "  wsl -d Ubuntu-24.04 -u root -- bash /mnt/c/Users/user/bio-stack/bootstrap/04b_wsl_base.sh" >&2
+        echo "  wsl -d ${WSL_DISTRO_NAME:-Ubuntu} -u root -- bash /mnt/c/Users/user/bio-stack/bootstrap/04b_wsl_base.sh" >&2
         exit 1
     }
 done
@@ -121,4 +125,4 @@ s = json.load(sys.stdin); d = s.get('daemon') or {}
 print('running', s['running'], '| porta', s.get('port'), '| versao', s.get('version'), '| sandbox', d.get('sandbox_active'))
 "
 echo
-echo 'falta o login (uma vez): wsl -d Ubuntu-24.04 -- bash -lc "claude-science url"'
+echo "falta o login (uma vez): wsl -d ${WSL_DISTRO_NAME:-Ubuntu} -- bash -lc \"claude-science url\""

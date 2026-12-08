@@ -228,7 +228,7 @@ def _alvo_resolvido() -> str:
             continue
     raise ScienceError(
         "nenhum daemon do Claude Science esta rodando. Suba um: "
-        f'wsl -d {DISTRO} -- bash -lc "claude-science serve --port 8765 --detached --no-browser"'
+        f'wsl -d {DISTRO} -- bash -lc "claude-science serve --port 8770 --detached --no-browser"'
     )
 
 
@@ -528,7 +528,7 @@ def science_status() -> dict[str, Any]:
             "alvo": _alvo_resolvido(),
             "como_subir": (
                 f'wsl -d {DISTRO} -- bash -lc "claude-science serve '
-                '--port 8765 --detached --no-browser"'
+                '--port 8770 --detached --no-browser"'
             ),
         }
     d = st.get("daemon", {})

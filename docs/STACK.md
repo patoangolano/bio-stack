@@ -349,6 +349,12 @@ MorphoSource dentro do Slicer. *MALPACA* não é módulo separado na versão atu
 > 2026-10-12 com ida e volta real: abriu a lisozima **1AKI** do PDB,
 > `info models` devolveu `model id #1 type AtomicStructure name 1aki` e a
 > enumeração de átomos voltou por REST.
+>
+> A 8765 é exclusiva do ChimeraX: o `chimerax-mcp` não aceita outra porta. Em
+> 2026-12-08 o daemon do Claude Science estava nela, dentro do WSL, e o wslrelay
+> a espelhava para o Windows; o ChimeraX subia sem REST e o `chimerax-mcp`
+> recebia `HTTP 401: invalid bearer token` do daemon. O daemon foi para a 8770
+> (`bootstrap/07_wsl_claude_science.sh`).
 
 > **`febio-python` 0.2.1 NÃO lê o `.xplt` do FEBio 4.13, e isso muda o fluxo de
 > pós-processamento.** O parser recusa com `ValueError: Incorrect XPLIT file

@@ -91,7 +91,7 @@ passo "05 — pixi: CLIs + GROMACS, PyMOL, OpenMM, OpenSim" \
     wsl.exe -d "$DISTRO" -- bash -l "$BOOT/05_wsl_ferramentas.sh"
 passo "06 — envs de biomecanica: MyoConverter, opencap-processing" \
     wsl.exe -d "$DISTRO" -- bash -l "$BOOT/06_wsl_envs_biomec.sh"
-passo "07 — daemon do Claude Science na 8765" \
+passo "07 — daemon do Claude Science na 8770" \
     wsl.exe -d "$DISTRO" -- bash -l "$BOOT/07_wsl_claude_science.sh"
 # Um `wsl` sem -d caia na docker-desktop, que virou a padrao quando o Docker
 # Desktop entrou em 2026-10-21.

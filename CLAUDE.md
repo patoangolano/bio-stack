@@ -84,10 +84,12 @@ wsl -d Ubuntu -- bash -l /mnt/c/Users/user/bio-stack/bootstrap/07_wsl_claude_sci
 ```
 
 Conferir: `uv run --script tests/check_wsl_ferramentas.py`. O `04b` cria o
-usuário `manec` **sem senha** — o `-u root` do `wsl` dispensa senha, e o `sudo`
-só passa a valer depois de `wsl -d Ubuntu-24.04 -u root passwd manec`. O `07`
-deixa o daemon do Claude Science de pé na 8765, mas o login da conta é manual:
-`wsl -d Ubuntu-24.04 -- bash -lc "claude-science url"` dá um link de uso único.
+usuário `user` (uid 1000) **sem senha**, com `/home/manec` apontando para
+`/home/user`. O `sudo` já vale sem senha — o `04b` grava `NOPASSWD` em
+`/etc/sudoers.d/bio-stack`, conferido com `sudo -n true` em 2026-12-08 —; o
+`wsl -d Ubuntu -u root passwd user` só serve para login interativo. O `07`
+deixa o daemon do Claude Science de pé na 8770, mas o login da conta é manual:
+`wsl -d Ubuntu -- bash -lc "claude-science url"` dá um link de uso único.
 Nenhum script pede `sudo` interativo: o `06` travou 19 min num deles em
 2026-10-16, esperando a senha de um usuário que não tinha senha.
 
@@ -206,7 +208,12 @@ token. Peça saída enxuta no texto do pedido ("devolva só a tabela", "não imp
 sequência") — a resposta volta para este contexto.
 
 Perguntas rápidas de lookup (o que é o gene X, qual o UniProt de Y) resolva
-direto com `mcp__gget__*` ou `mcp__biocontext` — não delegue.
+direto com `mcp__gget__*` ou `mcp__biocontext` — não delegue. **Exceção:** o
+`bc_get_uniprot_id_by_protein_symbol` do biocontext devolve acesso errado sem
+aviso — TP53 → Q9Y2B4 (TP53TG5), BRCA1 → Q9NXR7 (BRE) — ou `null` para gene
+válido (ODAPH, ENAM), medido em 2026-12-08. Para acesso UniProt use
+`mcp__gget__gget_search`/`gget_info` ou a busca `gene_exact:<símbolo> AND
+organism_id:<taxid> AND reviewed:true` da API REST do UniProt.
 
 ## Ordem de preferência das ferramentas
 
@@ -295,7 +302,10 @@ que mudam como se usa:
 
 - **Não rode `remotecontrol rest start` na mão.** O `chimerax-mcp` tem
   `auto_launch=True`: ele acha o executável e sobe o ChimeraX com o REST na
-  8765 na primeira chamada. Verificado abrindo a lisozima 1AKI do PDB.
+  8765 na primeira chamada. Verificado abrindo a lisozima 1AKI do PDB. A 8765
+  é dele, e não dá para mudar (o `chimerax-mcp` não lê porta de variável): o
+  daemon do Claude Science saiu dela para a 8770 em 2026-12-08, porque o WSL2
+  espelha a porta para o Windows e o ChimeraX ficava sem onde subir o REST.
 - **`febio-python` 0.2.1 não lê o `.xplt` do FEBio 4.13** (`Incorrect XPLIT
   file version: 53`). O `.feb` e o `run()` funcionam; para número em Python,
   declare `<Output><logfile>` no `.feb` e leia o texto delimitado com pandas. O

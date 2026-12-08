@@ -205,22 +205,40 @@ A mesma chave cobre o NeMo Retriever, que faz parte do NVIDIA AI Enterprise.
 Host diferente dos NIMs de biologia: `integrate.api.nvidia.com`, não
 `health.api.nvidia.com`.
 
-| Operação | Endpoint | Modelo | Estado em 2026-09-12 |
+| Operação | Endpoint | Modelo | Estado em 2026-12-08 |
 |---|---|---|---|
-| Embedding | `POST /v1/embeddings` | `nvidia/nemotron-3-embed-1b` | **200**, dim 2048 |
-| Reranking | `POST /v1/retrieval/nvidia/reranking` | — | **404 em todas as rotas** |
-| Catálogo | `GET /v1/models` | — | 200, 82 modelos listados |
+| Embedding | `POST /v1/embeddings` | `nvidia/nemotron-3.5-embed-1b` | **200**, dim 2048 |
+| Reranking | `POST /v1/retrieval/nvidia/reranking` | — | **404/410 em todas as rotas** |
+| Catálogo | `GET /v1/models` | — | 200, 32 modelos listados |
 
-> **O modelo antigo morreu.** `nvidia/llama-3.2-nv-embedqa-1b-v2` responde
-> **HTTP 410**: *"reached its end of life on 2026-05-18"*. O `...-v1` aparece no
-> catálogo mas devolve 404 para esta conta. O substituto que funciona é
-> `nvidia/nemotron-3-embed-1b` — 2048 dimensões, aceita `input_type`
-> `passage`/`query` igual ao anterior. Já trocado no `.mcp.json`.
+> **Modelo de embedding morre sem aviso, e já morreram dois.**
+> `nvidia/llama-3.2-nv-embedqa-1b-v2` responde **HTTP 410** desde 2026-05-18
+> (*"reached its end of life"*), e o substituto dele, `nvidia/nemotron-3-embed-1b`,
+> desde 2026-11-23. Em 2026-12-08 só dois do catálogo respondiam para esta chave:
+> `nvidia/nemotron-3.5-embed-1b` (dim 2048, o padrão do servidor) e
+> `nvidia/nemotron-3.5-embed-8b` (dim 4096); os outros cinco com "embed" no nome
+> devolvem 404. Vetores de modelos diferentes não se comparam: depois de trocar o
+> modelo, o `library_search` recusa o índice até um `library_index(..., force=true)`.
+> O `biblio` foi refeito assim em 2026-12-08, a partir de `data/biblio/pdf`: 45
+> PDFs, 4913 trechos, ~1,36 M tokens. Ele leva minutos — mais que o tempo que o
+> cliente MCP espera por uma chamada —, então acervo grande se indexa chamando
+> `library_index` do módulo `servers/nvidia_nemo_mcp/server.py` num script.
 >
-> **Reranking não tem rota viva.** Foram testadas sete: `/v1/retrieval/nvidia/reranking`,
-> `/v1/retrieval/nvidia/<modelo>/reranking` (quatro variantes), `/v1/ranking`,
-> `/v1/rerank`, e o host alternativo `ai.api.nvidia.com`. Todas 404. Nenhum
-> modelo com "rerank" no nome aparece no catálogo desta chave.
+> **A API filtra o conteúdo do que você embeda.** Em 2026-12-08 o
+> `/v1/embeddings` devolvia **HTTP 422** *"input rejected by content safety
+> screening"* para o lote inteiro quando um único trecho disparava o filtro. Na
+> reindexação do `biblio`, 17 trechos de 13 artigos de paleontologia e
+> desenvolvimento foram recusados — falsos positivos. O `library_index` isola o
+> trecho recusado por bisseção, indexa o resto e lista os recusados em
+> `rejected_by_safety_filter`.
+>
+> **Reranking não tem rota viva.** Em 2026-09-12 foram testadas sete:
+> `/v1/retrieval/nvidia/reranking`, `/v1/retrieval/nvidia/<modelo>/reranking`
+> (quatro variantes), `/v1/ranking`, `/v1/rerank`, e o host alternativo
+> `ai.api.nvidia.com`. Todas 404. Em 2026-12-08 o `ai.api.nvidia.com` passou a
+> responder **410** para `llama-3.2-nv-rerankqa-1b-v2`,
+> `llama-3.2-nemoretriever-500m-rerank-v2` e `llama-nemotron-rerank-1b-v2`, e o
+> catálogo continua sem nenhum modelo com "rerank" no nome.
 >
 > Consequência: o segundo estágio do pipeline de RAG está indisponível pela
 > NVIDIA. O `library_search` degrada sozinho para ordem por cosseno e avisa —
@@ -245,7 +263,7 @@ qualidade da busca. O servidor `nvidia-nemo` trata isso internamente.
 ```bash
 curl -X POST https://integrate.api.nvidia.com/v1/embeddings   -H "Authorization: Bearer $NVIDIA_API_KEY"   -H "Content-Type: application/json"   -d '{
     "input": ["Batch effect em scRNA-seq de tecido criopreservado"],
-    "model": "nvidia/nemotron-3-embed-1b",
+    "model": "nvidia/nemotron-3.5-embed-1b",
     "input_type": "passage",
     "encoding_format": "float",
     "truncate": "END"
