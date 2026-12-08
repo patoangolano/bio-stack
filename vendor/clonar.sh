@@ -17,7 +17,10 @@
 #   git -C vendor/BoneJ_Headless sparse-checkout add Examples ROIs
 set -euo pipefail
 
-aqui="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# `pwd -W` (Git Bash) da C:/...: o git.exe do Windows nao entende /c/... quando
+# MSYS_NO_PATHCONV=1 esta exportado (armadilha 2 do CLAUDE.md), e o `git -C`
+# morre com "cannot change to". Fora do Git Bash o -W nao existe e vale o pwd.
+aqui="$(cd "$(dirname "${BASH_SOURCE[0]}")" && { pwd -W 2>/dev/null || pwd; })"
 
 # opencap-processing (stanfordnmbl, Apache-2.0) tambem nao e pacote: sao
 # scripts que importam `opensim`. O ambiente que os roda e ~/envs/opencap no

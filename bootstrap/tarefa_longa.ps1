@@ -20,7 +20,8 @@
         linha unica com `&`, o cmd expande a variavel antes de o comando rodar.
 
     Sem -Wsl o script roda no Git Bash do Windows, em shell de login; com -Wsl,
-    em `wsl.exe -d Ubuntu-24.04 -- bash -l`. Caminhos absolutos em tudo: a
+    em `wsl.exe -d <Distro> -- bash -l`, onde <Distro> vem de
+    $env:BIO_STACK_WSL_DISTRO (padrao Ubuntu-26.04). Caminhos absolutos em tudo: a
     tarefa nao herda o PATH do shell interativo.
 
     O script recebe o caminho do proprio log como $1, e o stdout/stderr dele
@@ -58,7 +59,7 @@ param(
     [switch]$Wsl,
     [string[]]$EsperarPor = @(),
     [hashtable]$Ambiente = @{},
-    [string]$Distro = 'Ubuntu-24.04'
+    [string]$Distro = $(if ($env:BIO_STACK_WSL_DISTRO) { $env:BIO_STACK_WSL_DISTRO } else { 'Ubuntu-26.04' })
 )
 
 $ErrorActionPreference = 'Stop'

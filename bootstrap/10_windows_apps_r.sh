@@ -82,7 +82,10 @@ with open(r'C:\Users\user\Apps\_dl-slicer\Slicer-5.12.4-win-amd64.exe', 'rb') as
 sys.exit(0 if h.hexdigest() == esperado else 1)
 "; then
         registrar "OK   sha512 do instalador do 3D Slicer confere; executando /S..."
-        "$DL_SLICER/Slicer-5.12.4-win-amd64.exe" /S >>"$LOG" 2>&1 || true
+        # //S, nao /S: o Git Bash converte um argumento "/S" no caminho "S:/", e o
+        # instalador abre a interface e fica parado na pagina final, segurando a
+        # tarefa (medido em 2026-12-08). Mesma defesa do `cmd.exe //c` abaixo.
+        "$DL_SLICER/Slicer-5.12.4-win-amd64.exe" //S >>"$LOG" 2>&1 || true
         sleep 8
         if [ ! -x "$SLICER_EXE" ] && [ -x "/c/ProgramData/slicer.org/3D Slicer 5.12.4/Slicer.exe" ]; then
             mkdir -p "/c/Users/user/AppData/Local/slicer.org"
@@ -151,13 +154,18 @@ if [ -x "$FIJI_EXE" ]; then
 else
     mkdir -p "$DL_FIJI"
     registrar "Baixando Fiji portable (fiji-stable-win64-jdk.zip)..."
-    curl -sL --retry 3 -o "$DL_FIJI/fiji-stable-win64-jdk.zip" \
-        "https://downloads.imagej.net/fiji/stable/fiji-stable-win64-jdk.zip" >>"$LOG" 2>&1
-    registrar "Extraindo Fiji.app em C:/Users/user/Apps..."
-    "$RAIZ/.venv/Scripts/python.exe" -I -c "
+    # -f e o codigo de saida conferido: em 2026-12-08 o arquivo baixado nao era
+    # zip, e o erro so apareceu na extracao ("File is not a zip file").
+    if curl -fsSL --retry 3 -o "$DL_FIJI/fiji-stable-win64-jdk.zip" \
+        "https://downloads.imagej.net/fiji/stable/fiji-stable-win64-jdk.zip" >>"$LOG" 2>&1; then
+        registrar "Extraindo Fiji.app em C:/Users/user/Apps..."
+        "$RAIZ/.venv/Scripts/python.exe" -I -c "
 import zipfile
 zipfile.ZipFile(r'C:\Users\user\Apps\_dl-fiji\fiji-stable-win64-jdk.zip').extractall(r'C:\Users\user\Apps')
-" >>"$LOG" 2>&1
+" >>"$LOG" 2>&1 || registrar "FALHA extracao do Fiji (ver o log)"
+    else
+        registrar "FALHA download do Fiji (curl saiu com $?)"
+    fi
     rm -rf "$DL_FIJI"
 fi
 

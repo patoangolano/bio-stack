@@ -60,6 +60,12 @@ Bundle oficial: skills + conectores MCP de parceiros.
 /plugin install scvi-tools@life-sciences
 ```
 
+> **Em 2026-12-08 estes quatro não existem mais no marketplace.** O
+> `claude plugin install pubmed@life-sciences` responde `Plugin "pubmed" not
+> found`; o catálogo do `life-sciences` passou a ter só `clinical-trial-protocol`,
+> `scientific-problem-selection`, `clinical-trial-forecast` e `binder-gauntlet`.
+> Confira com `claude plugin marketplace list` antes de reinstalar.
+
 Skills: QC de scRNA-seq, dados de instrumento → Allotrope, desenvolvimento
 Nextflow (rnaseq/sarek/atacseq), scvi-tools, seleção de problema científico.
 

@@ -17,21 +17,21 @@ projeto tem via institucional própria e não passa por aqui.
 ## Hardware — restrição que molda todas as decisões
 
 ```
-GPU:    NVIDIA GeForce RTX 5070 Laptop
+GPU:    NVIDIA GeForce RTX 5060 (máquina PATO, desde 2026-12-08; antes RTX 5070 Laptop)
 VRAM:   8 GB (8151 MiB)
-CUDA:   13.5 (driver 621.01, medido em 2026-10-23; era 13.4 no 617.42)
+CUDA:   13.5 (driver 621.47, medido em 2026-12-08)
 Arch:   Blackwell, sm_120 (compute 12.0)  → PyTorch precisa de wheels cu128+
-Torch:  2.11.0+cu128 · torch.version.cuda 12.8 · cuda.is_available() True
-SO:     Windows 11 · WSL2 com Ubuntu-24.04 (20 núcleos, 15 GB RAM; disco: ver abaixo)
+Torch:  2.11.0+cu128 · torch.version.cuda 12.8 · kernel real em sm_120 OK (2026-12-08)
+SO:     Windows 11 · WSL2 com a distro `Ubuntu` (26.04.1 LTS; 12 núcleos, 15 GB RAM; disco: ver abaixo)
 ```
 
 Disco: dentro do WSL o `df -h /` mostra ~1 TB (1007G) porque o `ext4.vhdx`
 é um VHD dinâmico de 1 TiB virtual guardado em C:. O espaço que conta é o
-livre em C: — 98 GB de 476 GB em 2026-10-12, dividido com o Windows. Meça
+livre em C: — 216 GB de 465 GB em 2026-12-08, dividido com o Windows (há também um D:, SSD Kingston). Meça
 com `df -h /c` no Git Bash antes de baixar genomas.
 
 O par `cu128` / `torch.version.cuda 12.8` é o que torna a exigência de wheels
-cu128+ verificável: o driver 621.01 expõe CUDA 13.5, mas não existe wheel
+cu128+ verificável: o driver 621.47 expõe CUDA 13.5, mas não existe wheel
 oficial de PyTorch para sm_120 abaixo de cu128 — um wheel cu121 instala sem
 reclamar e só falha no primeiro kernel.
 
@@ -45,9 +45,11 @@ nnInteractive, DeepLabCut, SLEAP e BioEmu — todos em ambiente isolado com
 `torch cu128` próprio, cada um verificado com kernel real em `sm_120`, não só
 com `cuda.is_available()`.
 
-**Vive no WSL** (Ubuntu 24.04.5 LTS, distro `Ubuntu-24.04`, reinstalada em
-2026-10-10, 2026-10-16 e 2026-10-23): `nextflow` 26.04.6, `nf-core` 4.1.0,
-`bedtools` 2.31.1, `docker` 29.9.2, Java 21 — a **camada base**, reconstruída
+**Vive no WSL** (distro `Ubuntu`, Ubuntu 26.04.1 LTS, reconstruída em 2026-12-08
+na máquina nova; antes `Ubuntu-24.04`, reinstalada em 2026-10-10, 2026-10-16 e
+2026-10-23). O nome da distro vem da variável de usuário `BIO_STACK_WSL_DISTRO`,
+que todo script e hook lê (padrão `Ubuntu-26.04`). `nextflow` 26.04.6, `nf-core` 4.1.0,
+`bedtools` 2.31.1, `docker` 29.10.1, Java 21 (21.0.13.1) — a **camada base**, reconstruída
 por `bootstrap/04b_wsl_base.sh` (como root) — e, desde 2026-10-11, a **camada
 pixi**: 43 ambientes, 39 de CLIs (um por ferramenta, ou grupo coeso; `rclone` e
 `pigz`, do backup, desde 2026-10-23) e 4 de biofísica (GROMACS, PyMOL, OpenMM, OpenSim), declarados em
@@ -69,16 +71,16 @@ tool morre de SIGHUP quando a sessão fecha):
 ```
 
 O `09` faz, na ordem e sem nenhum passo que espere teclado, o mesmo que os
-comandos abaixo, mais `wsl --set-default Ubuntu-24.04` e a conferência. Log e
+comandos abaixo, mais `wsl --set-default <distro>` e a conferência. Log e
 código de saída em `runs/bootstrap/`. A mão, do Windows:
 
 ```bash
-wsl --install -d Ubuntu-24.04 --no-launch --web-download
-wsl -d Ubuntu-24.04 -u root -- bash /mnt/c/Users/user/bio-stack/bootstrap/04b_wsl_base.sh
-wsl --terminate Ubuntu-24.04
-wsl -d Ubuntu-24.04 -- bash -l /mnt/c/Users/user/bio-stack/bootstrap/05_wsl_ferramentas.sh
-wsl -d Ubuntu-24.04 -- bash -l /mnt/c/Users/user/bio-stack/bootstrap/06_wsl_envs_biomec.sh
-wsl -d Ubuntu-24.04 -- bash -l /mnt/c/Users/user/bio-stack/bootstrap/07_wsl_claude_science.sh
+wsl --install -d Ubuntu --no-launch --web-download
+wsl -d Ubuntu -u root -- bash /mnt/c/Users/user/bio-stack/bootstrap/04b_wsl_base.sh
+wsl --terminate Ubuntu
+wsl -d Ubuntu -- bash -l /mnt/c/Users/user/bio-stack/bootstrap/05_wsl_ferramentas.sh
+wsl -d Ubuntu -- bash -l /mnt/c/Users/user/bio-stack/bootstrap/06_wsl_envs_biomec.sh
+wsl -d Ubuntu -- bash -l /mnt/c/Users/user/bio-stack/bootstrap/07_wsl_claude_science.sh
 ```
 
 Conferir: `uv run --script tests/check_wsl_ferramentas.py`. O `04b` cria o
@@ -95,7 +97,20 @@ em cada uma. O `bootstrap/restaura_drive.sh` traz de volta do backup no Google
 Drive o que o git não guarda (`runs/`, `data/`, `~/rapinantes`, `~/nf-work`),
 conferindo o md5 antes de extrair e sem sobrescrever nada que já exista. Os
 dois rodam por `tarefa_longa.ps1`. Foi assim que a stack voltou em 2026-10-23,
-depois de um `wsl --unregister` e de um re-clone do repositório feitos a mão.
+depois de um `wsl --unregister` e de um re-clone do repositório feitos a mão, e
+de novo em 2026-12-08, numa máquina nova: o `08` levou 43 min e o `09` 18 min,
+sobre a distro `Ubuntu` que já existia (o `09` pula a instalação quando a distro
+de `BIO_STACK_WSL_DISTRO` já está registrada).
+
+**Caminhos absolutos assumem o perfil `C:\Users\user`** (`.mcp.json`, hooks de
+`.agents/` e `.codex/`, `bootstrap/08`, `09`, `10`). Na máquina de 2026-12-08 o
+perfil é `C:\Users\Manec`, e uma junction `C:\Users\user → C:\Users\Manec`
+(criada como admin) faz os dois valerem — inclusive no WSL, onde ela aparece
+como symlink `/mnt/c/Users/user -> /mnt/c/Users/Manec`. Os hooks e o bootstrap
+chamam `C:\Users\user\.local\bin\uv.exe` pelo caminho, então o uv precisa do
+instalador standalone em `~\.local\bin`, não só o do WinGet. Máquina nova:
+`New-Item -ItemType Junction -Path C:\Users\user -Target $HOME` (admin) e
+`powershell -ExecutionPolicy ByPass -c "iex (irm https://astral.sh/uv/install.ps1)"`.
 
 Onde cada uma mora importa para a armadilha do PATH, logo abaixo: as do
 pixi estão em `~/.pixi/bin`; bedtools veio do apt e está em `/usr/bin`;
@@ -107,7 +122,7 @@ cron, unidade systemd) o PATH não tem o `~/.pixi/bin` e `samtools` dá
 `command not found`. Mais um motivo para a armadilha 3.
 
 ```bash
-wsl -d Ubuntu-24.04 -- bash -lc "samtools flagstat amostra.bam"
+wsl -d Ubuntu -- bash -lc "samtools flagstat amostra.bam"
 ```
 
 O projeto aparece lá como `/mnt/c/Users/user/bio-stack`. Prefira trabalhar em
@@ -141,11 +156,11 @@ pequenos, que é exatamente o padrão de um pipeline Nextflow.
 >    incompleta e manda o leitor investigar a coisa errada. É a mais traiçoeira
 >    das três.
 
-**Docker é nativo dentro da distro** (instalado em 2026-10-10, refeito em
-2026-10-16 pelo `04b`): `docker-ce` 29.9.1 do repositório oficial do Docker,
+**Docker é nativo dentro da distro** (instalado em 2026-10-10, refeito pelo `04b`
+em 2026-10-16 e em 2026-12-08): `docker-ce` 29.10.1 do repositório oficial do Docker,
 daemon sob systemd
 (`systemctl enable --now docker`), socket em `/var/run/docker.sock`, usuário
-`manec` no grupo `docker`. Não há Docker Desktop no Windows e não haverá — logo
+`user` no grupo `docker`. Não há Docker Desktop no Windows e não haverá — logo
 **não existe `docker` no PATH do Windows, e isso é o esperado, não lacuna**. Quem
 procura o binário do lado Windows conclui errado que falta instalar. Ele entrou
 uma vez, em 2026-10-21, e saiu em 2026-10-23 (`winget uninstall --id
@@ -158,11 +173,11 @@ mount do diretório de trabalho e propagação de código de saída — é nesse
 que a configuração costuma falhar depois de um `info` verde.
 
 ```bash
-wsl -d Ubuntu-24.04 -- bash -lc "cd ~/nf-smoke && nextflow run nf-core/demo -profile test,docker --outdir resultados"
+wsl -d Ubuntu -- bash -lc "cd ~/nf-smoke && nextflow run nf-core/demo -profile test,docker --outdir resultados"
 ```
 
 Resultado: 8 processos em container (FASTQC ×3, SEQTK_TRIM ×3, COWPY, MULTIQC),
-`Pipeline completed successfully`, relatório MultiQC de 2 452 732 bytes
+`Pipeline completed successfully`, relatório MultiQC de 2 452 773 bytes (2026-12-08)
 (2,45 MB) gerado. Então `-profile docker` é o padrão a usar aqui — não precisa
 de conda nem singularity.
 

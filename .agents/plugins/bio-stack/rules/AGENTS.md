@@ -17,20 +17,20 @@ projeto tem via institucional própria e não passa por aqui.
 ## Hardware — restrição que molda todas as decisões
 
 ```
-GPU:    NVIDIA GeForce RTX 5070 Laptop
+GPU:    NVIDIA GeForce RTX 5060 (máquina PATO, desde 2026-12-08; antes RTX 5070 Laptop)
 VRAM:   8 GB (8151 MiB)
-CUDA:   13.4 (driver 617.42)
+CUDA:   13.5 (driver 621.47, medido em 2026-12-08)
 Arch:   Blackwell, sm_120 (compute 12.0)  → PyTorch precisa de wheels cu128+
-Torch:  2.11.0+cu128 · torch.version.cuda 12.8 · cuda.is_available() True
-SO:     Windows 11 · WSL2 com Ubuntu-24.04 (20 núcleos, 15 GB RAM; disco: ver abaixo)
+Torch:  2.11.0+cu128 · torch.version.cuda 12.8 · kernel real em sm_120 OK (2026-12-08)
+SO:     Windows 11 · WSL2 com a distro `Ubuntu` (26.04.1 LTS; 12 núcleos, 15 GB RAM; disco: ver abaixo)
 ```
 
 Disco: dentro do WSL o `df -h /` mostra ~1 TB (1007G) porque o `ext4.vhdx`
 é um VHD dinâmico de 1 TiB virtual guardado em C:. O espaço que conta é o
-livre em C: — 98 GB de 476 GB em 2026-10-12, dividido com o Windows. Meça
+livre em C: — 216 GB de 465 GB em 2026-12-08, dividido com o Windows (há também um D:, SSD Kingston). Meça
 com `df -h /c` no Git Bash antes de baixar genomas.
 
-A exigência de wheel cu128+ não é preferência: o driver 617.42 expõe CUDA 13.4,
+A exigência de wheel cu128+ não é preferência: o driver 621.47 expõe CUDA 13.5,
 mas não existe wheel oficial de PyTorch para sm_120 abaixo de cu128 — um wheel
 cu121 instala sem reclamar e só falha no primeiro kernel. O `.venv` é montado
 com `uv sync --python 3.11 --locked` (sem o `--python`, num clone novo o uv
@@ -47,10 +47,10 @@ Evo 2, RFdiffusion, Parabricks. Nenhum cabe em 8 GB. Use as ferramentas
 **Cabe local**: ESM-2 650M, DNABERT-2, scanpy, pydeseq2, RDKit, biopython,
 nvMolKit, inferência de modelos pequenos.
 
-**Vive no WSL, já instalado e pronto** (Ubuntu 24.04.5 LTS, nome de distro
-`Ubuntu-24.04`, reinstalada em 2026-10-10, systemd como PID 1): `nextflow`
-26.04.6, `nf-core` 4.1.0, `bedtools` 2.31.1, `docker` 29.9.0, Java openjdk
-21.0.12.1, e a **camada pixi** (2026-10-11): 37 ambientes de CLIs,
+**Vive no WSL** (distro `Ubuntu`, Ubuntu 26.04.1 LTS, nome lido da variável de
+usuário `BIO_STACK_WSL_DISTRO`; reconstruída em 2026-12-08, systemd como PID 1): `nextflow`
+26.04.6, `nf-core` 4.1.0, `bedtools` 2.31.1, `docker` 29.10.1, Java openjdk
+21.0.13.1, e a **camada pixi** (2026-10-11): 37 ambientes de CLIs,
 declaradas em `bootstrap/pixi-global.toml` — IQ-TREE 3.1.4, MAFFT, FAMSA,
 MUSCLE 5, ClipKIT, trimAl, RAxML-NG, FastTree, ASTER/wASTRAL, HyPhy, PAML
 (codeml), MACSE, PRANK, BLAST+ 2.17.0, DIAMOND, HMMER, MMseqs2, OrthoFinder 3.1.5, subread (featureCounts) 2.1.1, StringTie 3.0.3, miniprot,
@@ -62,7 +62,7 @@ precisa ser instalado e nada disso está no PATH do Windows — não procure lá
 e não peça `wsl --install`.
 
 ```powershell
-wsl -d Ubuntu-24.04 -- bash -lc "samtools flagstat amostra.bam"
+wsl -d Ubuntu -- bash -lc "samtools flagstat amostra.bam"
 ```
 
 Onde cada binário mora decide em qual armadilha ele cai: as CLIs do pixi
@@ -79,7 +79,9 @@ também — o invólucro é Python puro e chama o WSL sozinho:
 uv run python scripts/filogenia/filogenia.py --input <dir com 1 FASTA por loco> --outgroup <taxon>
 ```
 
-O projeto aparece lá como `/mnt/c/Users/user/bio-stack`. Prefira trabalhar em
+O projeto aparece lá como `/mnt/c/Users/user/bio-stack` — nesta máquina o perfil
+é `C:\Users\Manec`, e a junction `C:\Users\user → C:\Users\Manec` aparece no WSL
+como symlink, o que mantém válidos todos os caminhos `C:\Users\user\…` da stack. Prefira trabalhar em
 `~/` dentro do WSL quando o I/O importar — `/mnt/c` atravessa a fronteira de
 sistema de arquivos e é ordens de grandeza mais lento para muitos arquivos
 pequenos, que é exatamente o padrão de um pipeline Nextflow.
@@ -95,7 +97,7 @@ Na prática as três defesas são necessárias ao mesmo tempo: script em arquivo
    imprime vazio em todas, com exit 0 e sem erro nenhum. Escreva comandos sem
    cifrão, ou ponha o script num arquivo e execute o arquivo. Ver
    `_wsl_presentes()` em `.claude/hooks/session_context.py` (o hook do
-   Codex não sonda o WSL).
+   Codex, `.codex/hooks/session_context.py`, é cópia dele).
 2. **Um shell MSYS reescreve o caminho antes do `wsl.exe` ver.** Passando
    `/mnt/c/Users/...` para `wsl.exe` de dentro de um Git Bash, o retorno é
    `bash: C:/Program Files/Git/mnt/c/Users/...: No such file or directory` — o
@@ -116,9 +118,9 @@ Na prática as três defesas são necessárias ao mesmo tempo: script em arquivo
 
 ### Docker é nativo na distro, não é Docker Desktop
 
-`docker-ce` 29.9.0 roda **dentro** da Ubuntu-24.04, com daemon sob systemd
+`docker-ce` 29.10.1 roda **dentro** da distro `Ubuntu`, com daemon sob systemd
 (`systemctl enable --now docker`), socket em `/var/run/docker.sock` e o usuário
-`manec` no grupo `docker`. O Docker Desktop não está instalado no Windows e não
+`user` no grupo `docker`. O Docker Desktop não está instalado no Windows e não
 será. Consequência que evita um diagnóstico errado: **não existe `docker` no
 PATH do Windows, e isso é o esperado, não uma lacuna** — toda chamada passa pelo
 WSL.
@@ -126,11 +128,11 @@ WSL.
 Verificado de ponta a ponta, não só com `docker info`:
 
 ```powershell
-wsl -d Ubuntu-24.04 -- bash -lc "cd ~/nf-smoke && nextflow run nf-core/demo -profile test,docker --outdir resultados"
+wsl -d Ubuntu -- bash -lc "cd ~/nf-smoke && nextflow run nf-core/demo -profile test,docker --outdir resultados"
 ```
 
 Resultado: 8 processos em container (FASTQC ×3, SEQTK_TRIM ×3, COWPY, MULTIQC),
-`Pipeline completed successfully`, relatório MultiQC de 2 452 732 bytes.
+`Pipeline completed successfully`, relatório MultiQC de 2 452 773 bytes (2026-12-08).
 Então `-profile docker` é o padrão a usar aqui — não precisa de conda nem
 singularity.
 

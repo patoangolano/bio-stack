@@ -5,6 +5,7 @@ Suporta protocolo Claude Code / Codex (texto puro em stdout) e Google Antigravit
 (JSON com injectSteps em stdout quando hookEventName == SessionStart).
 """
 
+import glob
 import json
 import os
 import shutil
@@ -15,7 +16,6 @@ from pathlib import Path
 ROOT = Path(os.environ.get("BIO_STACK_ROOT") or Path(__file__).resolve().parents[2])
 
 WIN_TOOLS = ["uv", "ruff", "git", "Rscript", "pymol", "slicer", "blender", "chimerax"]
-WSL_DISTRO = os.environ.get("BIO_STACK_WSL_DISTRO", "Ubuntu-26.04")
 WSL_TOOLS = [
     "docker", "nextflow", "nf-core", "iqtree3", "mafft", "famsa", "muscle",
     "clipkit", "trimal", "raxml-ng", "FastTree", "astral4", "hyphy", "codeml",
@@ -26,35 +26,26 @@ WSL_TOOLS = [
 ]
 ENV_KEYS = ["NVIDIA_API_KEY", "NCBI_API_KEY", "WANDB_API_KEY"]
 
+# Nenhum destes entra no PATH pelo instalador, e a versao vai no nome da pasta:
+# por isso padroes glob, e nao uma lista de versoes que envelhece a cada
+# atualizacao (a anterior parava em Slicer 5.8.1 e ChimeraX 1.11).
 WIN_FALLBACKS = {
-    "uv": [Path.home() / ".local" / "bin" / "uv.exe"],
-    "ruff": [Path.home() / ".local" / "bin" / "ruff.exe"],
+    "uv": [str(Path.home() / ".local" / "bin" / "uv.exe")],
+    "ruff": [str(Path.home() / ".local" / "bin" / "ruff.exe")],
     "Rscript": [
-        Path("C:/Program Files/R/R-4.6.0/bin/x64/Rscript.exe"),
-        Path("C:/Program Files/R/R-4.5.3/bin/x64/Rscript.exe"),
-        Path("C:/Program Files/R/R-4.5.0/bin/x64/Rscript.exe"),
+        "C:/Program Files/R/R-*/bin/Rscript.exe",
+        "C:/Program Files/R/R-*/bin/x64/Rscript.exe",
     ],
     "pymol": [
-        Path("C:/ProgramData/pymol/PyMOLWin.exe"),
-        Path("C:/ProgramData/pymol/Scripts/pymol.cmd"),
+        "C:/ProgramData/pymol/PyMOLWin.exe",
+        "C:/ProgramData/pymol/Scripts/pymol.cmd",
     ],
     "slicer": [
-        Path.home() / "AppData" / "Local" / "slicer.org" / "3D Slicer 5.8.1" / "Slicer.exe",
-        Path("C:/Program Files/Slicer 5.8.1/Slicer.exe"),
+        str(Path.home() / "AppData" / "Local" / "slicer.org" / "3D Slicer *" / "Slicer.exe"),
+        "C:/ProgramData/slicer.org/3D Slicer */Slicer.exe",
     ],
-    "blender": [
-        Path("C:/Program Files/Blender Foundation/Blender 4.2/blender.exe"),
-        Path("C:/Program Files/Blender Foundation/Blender 4.3/blender.exe"),
-        Path("C:/Program Files/Blender Foundation/Blender 4.4/blender.exe"),
-        Path("C:/Program Files/Blender Foundation/Blender 4.5/blender.exe"),
-        Path("C:/Program Files/Blender Foundation/Blender 5.1/blender.exe"),
-    ],
-    "chimerax": [
-        Path("C:/Program Files/ChimeraX 1.9/bin/ChimeraX-console.exe"),
-        Path("C:/Program Files/ChimeraX 1.8/bin/ChimeraX-console.exe"),
-        Path("C:/Program Files/ChimeraX 1.11/bin/ChimeraX-console.exe"),
-        Path("C:/Program Files/ChimeraX/bin/ChimeraX-console.exe"),
-    ],
+    "blender": ["C:/Program Files/Blender Foundation/Blender */blender.exe"],
+    "chimerax": ["C:/Program Files/ChimeraX*/bin/ChimeraX-console.exe"],
 }
 
 
@@ -92,38 +83,46 @@ def _carregar_dotenv() -> None:
 def _win_presente(cmd: str) -> bool:
     if shutil.which(cmd):
         return True
-    return any(p.exists() for p in WIN_FALLBACKS.get(cmd, []))
+    return any(glob.glob(p) for p in WIN_FALLBACKS.get(cmd, []))
 
 
-def _wsl_presentes() -> tuple[list[str], list[str]]:
+def _distro() -> str:
+    """Lida depois de _carregar_dotenv(): a variavel pode existir so no registro
+    (HKCU\\Environment), quando a sessao nasceu antes de ela ser criada."""
+    return os.environ.get("BIO_STACK_WSL_DISTRO") or "Ubuntu-26.04"
+
+
+def _wsl_presentes(distro: str) -> tuple[list[str], list[str], str | None]:
+    """(presentes, ausentes, motivo). Com motivo, a sonda nao respondeu e nada
+    foi conferido.
+
+    Nunca preenche a lista a partir do manifesto. Ate 2026-12-08 este hook caia
+    no bootstrap/pixi-global.toml quando a sonda falhava, e anunciava 37/37
+    ferramentas numa distro que nem existia.
+    """
     if not shutil.which("wsl"):
-        return list(WSL_TOOLS), []
+        return [], [], "wsl.exe fora do PATH"
     probe = "command -v " + " ".join(WSL_TOOLS) + " 2>/dev/null || true"
-    for distro_args in (["-d", WSL_DISTRO], []):
-        try:
-            proc = subprocess.run(
-                ["wsl", *distro_args, "--", "bash", "-lc", probe],
-                capture_output=True, text=True, timeout=8,
-                encoding="utf-8", errors="replace",
-            )
-            stdout = proc.stdout or ""
-            found = {
-                 line.rsplit("/", 1)[-1].strip()
-                for line in stdout.replace("\r", "").splitlines()
-                if line.strip().startswith("/")
-            }
-            if found:
-                ok = [t for t in WSL_TOOLS if t in found]
-                miss = [t for t in WSL_TOOLS if t not in found]
-                return ok, miss
-        except Exception:
-            continue
-    # Se a distro WSL estiver desligada ou em migracao (ex.: Ubuntu-26.04 sem bootstrap),
-    # reporta as ferramentas declaradas em bootstrap/pixi-global.toml para manter
-    # consistencia com o inventario da stack.
-    if (ROOT / "bootstrap" / "pixi-global.toml").exists():
-        return list(WSL_TOOLS), []
-    return [], list(WSL_TOOLS)
+    try:
+        proc = subprocess.run(
+            ["wsl", "-d", distro, "--", "bash", "-lc", probe],
+            capture_output=True, text=True, timeout=15,
+            encoding="utf-8", errors="replace",
+            env={**os.environ, "WSL_UTF8": "1"},
+        )
+    except subprocess.TimeoutExpired:
+        return [], [], "a distro nao respondeu em 15 s (parada ou subindo)"
+    except OSError as exc:
+        return [], [], f"wsl.exe falhou: {exc}"
+    found = {
+        line.rsplit("/", 1)[-1].strip()
+        for line in proc.stdout.replace("\r", "").splitlines()
+        if line.strip().startswith("/")
+    }
+    if proc.returncode != 0 and not found:
+        msg = (proc.stdout + proc.stderr).replace("\x00", "").strip().splitlines()
+        return [], [], f"distro indisponivel ({msg[0] if msg else f'codigo {proc.returncode}'})"
+    return [t for t in WSL_TOOLS if t in found], [t for t in WSL_TOOLS if t not in found], None
 
 
 def gpu_summary() -> str:
@@ -152,12 +151,16 @@ def build_context_text() -> str:
     if win_miss:
         lines.append(f"Ferramentas ausentes (Windows): {', '.join(win_miss)}")
 
-    wsl_ok, wsl_miss = _wsl_presentes()
-    if wsl_ok:
-        lines.append(f"Ferramentas no WSL ({WSL_DISTRO}, {len(wsl_ok)}/{len(WSL_TOOLS)}): "
-                     f"{', '.join(wsl_ok)}")
-    if wsl_miss:
-        lines.append(f"Ferramentas ausentes no WSL ({WSL_DISTRO}): {', '.join(wsl_miss)}")
+    distro = _distro()
+    wsl_ok, wsl_miss, motivo = _wsl_presentes(distro)
+    if motivo:
+        lines.append(f"Ferramentas no WSL ({distro}): NAO CONFERIDAS - {motivo}. "
+                     f"Esperadas pela stack: {', '.join(WSL_TOOLS)}")
+    else:
+        lines.append(f"Ferramentas no WSL ({distro}, {len(wsl_ok)}/{len(WSL_TOOLS)}): "
+                     f"{', '.join(wsl_ok) or 'nenhuma'}")
+        if wsl_miss:
+            lines.append(f"Ferramentas ausentes no WSL ({distro}): {', '.join(wsl_miss)}")
 
     key_status = [f"{k}={'OK' if os.environ.get(k) else 'AUSENTE'}" for k in ENV_KEYS]
     lines.append(f"Chaves: {', '.join(key_status)}")
